@@ -43,12 +43,15 @@ pipeline {
                 echo 'Building frontend application...'
                 dir('frontend') {
                     script {
-                        if (isUnix()) {
-                            sh 'npm install'
-                            sh 'npm run build'
-                        } else {
-                            bat 'npm install'
-                            bat 'npm run build'
+                        // Ensure NodeJS tool named 'NodeJS' is configured under Manage Jenkins → Tools
+                        nodejs('NodeJS') {
+                            if (isUnix()) {
+                                sh 'npm ci'
+                                sh 'npm run build'
+                            } else {
+                                bat 'npm ci'
+                                bat 'npm run build'
+                            }
                         }
                     }
                 }
@@ -86,10 +89,12 @@ pipeline {
                         echo 'Running frontend linting...'
                         dir('frontend') {
                             script {
-                                if (isUnix()) {
-                                    sh 'npm run lint || true' // Continue even if lint fails
-                                } else {
-                                    bat 'cmd /c npm run lint || exit /b 0' // Continue even if lint fails
+                                nodejs('NodeJS') {
+                                    if (isUnix()) {
+                                        sh 'npm run lint || true' // Continue even if lint fails
+                                    } else {
+                                        bat 'cmd /c npm run lint || exit /b 0' // Continue even if lint fails
+                                    }
                                 }
                             }
                         }
@@ -115,11 +120,12 @@ pipeline {
             steps {
                 echo 'Deploying application...'
                 script {
+                    def composeProject = 'freelancer-ci'
                     // Stop existing containers
                     if (isUnix()) {
-                        sh 'docker compose down || docker-compose down || true'
+                        sh "docker compose -p ${composeProject} down || docker-compose -p ${composeProject} down || true"
                     } else {
-                        bat 'cmd /c docker compose down || docker-compose down || exit /b 0'
+                        bat "cmd /c docker compose -p ${composeProject} down || docker-compose -p ${composeProject} down || exit /b 0"
                     }
                     
                     // Remove old images to free up space
@@ -131,9 +137,9 @@ pipeline {
                     
                     // Start new containers
                     if (isUnix()) {
-                        sh 'docker compose up -d || docker-compose up -d'
+                        sh "docker compose -p ${composeProject} up -d || docker-compose -p ${composeProject} up -d"
                     } else {
-                        bat 'cmd /c docker compose up -d || docker-compose up -d'
+                        bat "cmd /c docker compose -p ${composeProject} up -d || docker-compose -p ${composeProject} up -d"
                     }
                 }
             }
