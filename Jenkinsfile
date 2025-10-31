@@ -46,11 +46,9 @@ pipeline {
                         // Ensure NodeJS tool named 'NodeJS' is configured under Manage Jenkins → Tools
                         nodejs('NodeJS') {
                             if (isUnix()) {
-                                sh 'npm ci'
-                                sh 'npm run build'
+                                sh 'set -e; if [ -f package-lock.json ]; then npm ci || npm install; else npm install; fi && npm run build'
                             } else {
-                                bat 'npm ci'
-                                bat 'npm run build'
+                                bat 'cmd /c if exist package-lock.json ( npm ci || npm install ) else ( npm install ) && npm run build'
                             }
                         }
                     }
