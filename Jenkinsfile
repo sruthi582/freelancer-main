@@ -84,12 +84,10 @@ pipeline {
                         echo 'Running frontend linting...'
                         dir('frontend') {
                             script {
-                                nodejs('NodeJS') {
-                                    if (isUnix()) {
-                                        sh 'npm run lint || true' // Continue even if lint fails
-                                    } else {
-                                        bat 'cmd /c npm run lint || exit /b 0' // Continue even if lint fails
-                                    }
+                                if (isUnix()) {
+                                    sh 'npm run lint || true' // Continue even if lint fails
+                                } else {
+                                    bat 'cmd /c npm run lint || exit /b 0' // Continue even if lint fails
                                 }
                             }
                         }
@@ -151,18 +149,19 @@ pipeline {
                         bat 'timeout /t 30 /nobreak'
                     }
                     
-                    // Check backend health (gracefully fail)
+                    // Since Jenkins runs in a separate container, localhost checks won't work.
+                    // Validate containers are running using docker-compose ps (gracefully fail if not available).
+                    def composeProject = 'freelancer-ci'
                     if (isUnix()) {
-                        sh 'curl -fsS http://localhost:9090/actuator/health || echo "Backend health endpoint not available"'
+                        sh "docker-compose -p ${composeProject} ps || true"
+                        sh "docker-compose -p ${composeProject} ps | grep -q 'freelancer-backend' || echo 'Backend container not listed'"
+                        sh "docker-compose -p ${composeProject} ps | grep -q 'freelancer-frontend' || echo 'Frontend container not listed'"
+                        sh "docker-compose -p ${composeProject} ps | grep -q 'freelancer-postgres' || echo 'Postgres container not listed'"
                     } else {
-                        bat 'cmd /c curl.exe -f http://localhost:9090/actuator/health || echo Backend health endpoint not available'
-                    }
-                    
-                    // Check frontend (gracefully fail)
-                    if (isUnix()) {
-                        sh 'curl -fsS http://localhost/ || echo "Frontend not accessible"'
-                    } else {
-                        bat 'cmd /c curl.exe -f http://localhost:80/ || echo Frontend not accessible'
+                        bat "cmd /c docker-compose -p ${composeProject} ps || exit /b 0"
+                        bat "cmd /c docker-compose -p ${composeProject} ps | findstr /C:freelancer-backend >NUL || echo Backend container not listed"
+                        bat "cmd /c docker-compose -p ${composeProject} ps | findstr /C:freelancer-frontend >NUL || echo Frontend container not listed"
+                        bat "cmd /c docker-compose -p ${composeProject} ps | findstr /C:freelancer-postgres >NUL || echo Postgres container not listed"
                     }
                 }
             }
@@ -175,9 +174,9 @@ pipeline {
             // Clean up old images
             script {
                 if (isUnix()) {
-                    sh 'docker image prune -f'
+                    sh '[ -x "$(command -v docker)" ] && docker image prune -f || true'
                 } else {
-                    bat 'docker image prune -f'
+                    bat 'cmd /c where docker >NUL 2>&1 && docker image prune -f || exit /b 0'
                 }
             }
         }
