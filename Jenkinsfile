@@ -43,13 +43,10 @@ pipeline {
                 echo 'Building frontend application...'
                 dir('frontend') {
                     script {
-                        // Ensure NodeJS tool named 'NodeJS' is configured under Manage Jenkins → Tools
-                        nodejs('NodeJS') {
-                            if (isUnix()) {
-                                sh 'set -e; if [ -f package-lock.json ]; then npm ci || npm install; else npm install; fi && npm run build'
-                            } else {
-                                bat 'cmd /c if exist package-lock.json ( npm ci || npm install ) else ( npm install ) && npm run build'
-                            }
+                        if (isUnix()) {
+                            sh 'set -e; node -v && npm -v; if [ -f package-lock.json ]; then npm ci || npm install; else npm install; fi && npm run build'
+                        } else {
+                            bat 'cmd /c node -v && npm -v && ( if exist package-lock.json ( npm ci || npm install ) else ( npm install ) ) && npm run build'
                         }
                     }
                 }
@@ -121,23 +118,23 @@ pipeline {
                     def composeProject = 'freelancer-ci'
                     // Stop existing containers
                     if (isUnix()) {
-                        sh "docker compose -p ${composeProject} down || docker-compose -p ${composeProject} down || true"
+                        sh "docker-compose -p ${composeProject} down || true"
                     } else {
-                        bat "cmd /c docker compose -p ${composeProject} down || docker-compose -p ${composeProject} down || exit /b 0"
+                        bat "cmd /c docker-compose -p ${composeProject} down || exit /b 0"
                     }
                     
-                    // Remove old images to free up space
+                    // Optional: prune only if docker CLI is available
                     if (isUnix()) {
-                        sh 'docker image prune -f'
+                        sh '[ -x "$(command -v docker)" ] && docker image prune -f || true'
                     } else {
-                        bat 'docker image prune -f'
+                        bat 'cmd /c where docker >NUL 2>&1 && docker image prune -f || exit /b 0'
                     }
                     
                     // Start new containers
                     if (isUnix()) {
-                        sh "docker compose -p ${composeProject} up -d || docker-compose -p ${composeProject} up -d"
+                        sh "docker-compose -p ${composeProject} up -d"
                     } else {
-                        bat "cmd /c docker compose -p ${composeProject} up -d || docker-compose -p ${composeProject} up -d"
+                        bat "cmd /c docker-compose -p ${composeProject} up -d"
                     }
                 }
             }
